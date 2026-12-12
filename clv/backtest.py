@@ -75,3 +75,37 @@ def calibrate_weight(df, cohorts, last_month, target=0.05, grid=np.arange(0, 0.5
         if np.mean(errs) < target:
             return float(round(w, 2))
     return float(grid[-1])
+
+
+def ltv_curve(df: pd.DataFrame, cohort, last_month: int, weight: float = 0.0, horizon: int = 12) -> pd.Series:
+    """Average cumulative value per customer for months 1..horizon after the first box.
+
+    Months up to last_month are actual; later months are actual to date + predicted future value
+    (reduced by `weight`, as in predict_ltv12). Month m includes the first box (month 0).
+    """
+    c = df[df["cohort_month"] == cohort]
+    ids = c["customer_id"].unique()
+    s = rfm(c, last_month)
+    bg = BetaGeoFitter().fit(s["frequency"], s["recency"], s["T"])
+    rep = s[s["frequency"] > 0]
+    gg = GammaGammaFitter().fit(rep["frequency"], rep["monetary_value"])
+    pop_aov = rep["monetary_value"].mean()
+    aov = np.where(s["frequency"] > 0,
+                   gg.expected_average_value(s["frequency"].clip(lower=1), s["monetary_value"].fillna(pop_aov)),
+                   gg.p_ * gg.v_ / (gg.q_ - 1))
+    out = {}
+    for m in range(1, horizon + 1):
+        if m <= last_month:
+            seen = c[c["month_index"] <= m].groupby("customer_id")["box_value"].sum()
+            out[m] = float(seen.reindex(ids, fill_value=0).mean())
+        else:
+            future = bg.expected_purchases(m - last_month, s["frequency"], s["recency"], s["T"]) * aov
+            out[m] = float((s["value_to_date"] + future * (1 - weight)).mean())
+    return pd.Series(out, name="cumulative_value")
+
+
+def actual_curve(df: pd.DataFrame, cohort, horizon: int = 12) -> pd.Series:
+    c = df[df["cohort_month"] == cohort]
+    ids = c["customer_id"].unique()
+    return pd.Series({m: float(c[c["month_index"] <= m].groupby("customer_id")["box_value"].sum().reindex(ids, fill_value=0).mean())
+                      for m in range(1, horizon + 1)}, name="actual")

@@ -53,3 +53,42 @@ ax.set_title("12-month LTV forecast vs. actual, 2023 cohorts (synthetic data)")
 ax.legend(frameon=False, ncol=4, fontsize=8)
 ax.spines[["top", "right"]].set_visible(False)
 fig.tight_layout(); fig.savefig(OUT / "forecast_vs_actual.png")
+
+# 12-month value curve: month 1 -> 12, for each 2023 cohort
+from clv.backtest import actual_curve, ltv_curve  # noqa: E402
+
+plt.rcParams.update({"text.parse_math": False, "axes.titlelocation": "left"})
+BLUE, ORANGE, GRAY, TEXT2 = "#257de0", "#f47230", "#9a9a9a", "#666666"
+fig, axes = plt.subplots(1, 3, figsize=(11, 4), dpi=160, sharey=True)
+months = list(range(1, 13))
+for ax, (c, k) in zip(axes, live.items()):
+    opt, pes = ltv_curve(df, c, k), ltv_curve(df, c, k, weights[k])
+    agg, act = (opt + pes) / 2, actual_curve(df, c)
+    ax.fill_between(months[k - 1:], pes.loc[k:], opt.loc[k:], color=BLUE, alpha=0.15, lw=0,
+                    label="Range: pessimistic – optimistic")
+    ax.plot(months[:k], act.loc[:k], color="#191919", lw=2.2, label="Actual to date")
+    ax.plot(months[k - 1:], agg.loc[k:], color=BLUE, lw=2, ls="--", label="Forecast (aggregate)")
+    ax.plot(months, act, "o", color=ORANGE, ms=3.5, label="Actual, known later")
+    ax.axvline(k, color=GRAY, lw=0.8, ls=":")
+    ax.text(k + 0.15, 5, f"forecast from M{k}", color=TEXT2, fontsize=8, va="bottom")
+    ax.text(12.2, agg[12], f"${agg[12]:,.0f}", color=BLUE, fontsize=9, va="center")
+    ax.set_title(f"{c:%b %Y} cohort ({k} months of history)", fontsize=10)
+    ax.set_xticks(months); ax.set_xlim(0.5, 13.3)
+    ax.grid(axis="y", color="#e6e6e6"); ax.set_axisbelow(True)
+    ax.spines[["top", "right"]].set_visible(False)
+    ax.set_xlabel("Month since first box")
+axes[0].set_ylabel("Cumulative value per customer ($)")
+axes[0].yaxis.set_major_formatter(lambda v, _: f"${v:,.0f}")
+axes[0].set_ylim(bottom=0)
+axes[0].legend(frameon=False, fontsize=8, loc="upper left")
+fig.suptitle("Predicted customer value over the next 12 months (synthetic data)", x=0.01, ha="left", fontweight="bold")
+fig.tight_layout(); fig.savefig(OUT / "ltv_curve_12m.png")
+
+curve_lines = ["", "## 3. Predicted cumulative value by month (aggregate scenario)", "",
+               "| Cohort | " + " | ".join(f"M{m}" for m in months) + " |", "|---|" + "---|" * 12]
+for c, k in live.items():
+    agg = (ltv_curve(df, c, k) + ltv_curve(df, c, k, weights[k])) / 2
+    curve_lines.append(f"| {c:%b %Y} | " + " | ".join(f"${v:,.0f}" for v in agg) + " |")
+with open(OUT / "backtest.md", "a") as f:
+    f.write("\n".join(curve_lines) + "\n")
+print("\n".join(curve_lines))

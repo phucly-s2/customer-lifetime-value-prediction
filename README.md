@@ -32,7 +32,17 @@ Both models are implemented directly from the papers' likelihood functions with 
 | Jul 2023 | $315 | $265 | $290 | $258 | +2.4% |
 | Aug 2023 | $322 | $260 | $291 | $239 | +8.8% |
 
-Full output: [`results/backtest.md`](results/backtest.md).
+**Predicted value over the next 12 months.** The chart shows cumulative value per customer from month 1 to month 12:
+
+- **Actual to date:** the cohort's real history.
+- **Forecast:** the aggregate scenario, inside the pessimistic–optimistic range.
+- **Actual, known later:** the realised values, for comparison.
+
+![12-month value curve](results/ltv_curve_12m.png)
+
+The curve flattens over time as customers churn. Cohorts with less history have a wider range. The realised value tracks the pessimistic edge, which is why the calibration step matters.
+
+Full output, including the month-by-month values: [`results/backtest.md`](results/backtest.md).
 
 **Takeaways**
 
@@ -45,7 +55,7 @@ Full output: [`results/backtest.md`](results/backtest.md).
 ```bash
 pip install -r requirements.txt
 python -m pytest -q        # model tests, including parameter recovery on simulated data
-python run_backtest.py     # writes results/backtest.md and the chart
+python run_backtest.py     # writes results/backtest.md and the charts
 ```
 
 ## Structure
@@ -53,8 +63,8 @@ python run_backtest.py     # writes results/backtest.md and the chart
 ```
 clv/data.py       synthetic subscription data (BG/NBD + Gamma-Gamma process, plus unmodelled churn)
 clv/models.py     BG/NBD and Gamma-Gamma maximum-likelihood fitters
-clv/backtest.py   RFM summary, 12-month LTV, calibration of the adjustment weight
-run_backtest.py   back-test, 2023 forecast and chart
+clv/backtest.py   RFM summary, 12-month LTV, calibration, month-by-month value curve
+run_backtest.py   back-test, 2023 forecast and charts
 ```
 
 ## References
